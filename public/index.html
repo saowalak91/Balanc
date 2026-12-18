@@ -216,6 +216,11 @@
         <select name="type"><option value="income">รายรับ</option><option value="expense">รายจ่าย</option></select>
       </label>
       <label>สี<input name="color" type="color" value="#64748b" /></label>
+      <div class="field">
+        <span class="field-label" id="cat-icons-label">ไอคอน</span>
+        <div class="icon-grid" id="cat-icons" role="group" aria-labelledby="cat-icons-label"></div>
+        <input type="hidden" name="icon" />
+      </div>
       <div class="error" id="cat-error"></div>
       <div class="dialog-actions">
         <button type="button" class="btn danger ghost hidden" id="cat-delete">ลบ</button>

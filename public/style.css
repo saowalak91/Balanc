@@ -116,6 +116,7 @@ tfoot td { font-weight: 700; background: #f8fafc; }
 .cat-row { display: flex; align-items: center; gap: .6rem; padding: .55rem .25rem; border-bottom: 1px solid var(--line); cursor: pointer; }
 .cat-row:hover { background: #f8fafc; }
 .cat-row .name { flex: 1; }
+.cat-row { min-height: 52px; }
 
 /* dialog */
 dialog { border: 0; border-radius: 16px; padding: 1.5rem; width: min(480px, calc(100vw - 2rem)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
@@ -167,3 +168,19 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .chip:hover { border-color: #7dd3fc; }
 .chip[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
 .chip:focus-visible { outline: 3px solid var(--primary-soft); }
+
+/* category icons: emoji on a soft tint of the category colour */
+.cat-icon { --c: #94a3b8; display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; line-height: 1;
+  background: color-mix(in srgb, var(--c) 16%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, #fff); }
+.cat-icon.sm { width: 26px; height: 26px; font-size: 14px; }
+.cat-icon.xs { width: 20px; height: 20px; font-size: 11px; box-shadow: none; }
+.cat-cell { display: inline-flex; align-items: center; gap: .5rem; }
+.chip { padding-left: .35rem; }
+.pill { padding-left: .2rem; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: .3rem; max-height: 200px; overflow-y: auto; padding: 2px; }
+.icon-btn { font: inherit; font-size: 20px; line-height: 1; height: 42px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; display: grid; place-items: center; }
+.icon-btn:hover { border-color: #7dd3fc; }
+.icon-btn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.icon-btn.auto { grid-column: span 2; display: flex; gap: .35rem; justify-content: center; align-items: center; }
+.icon-btn.auto small { font-size: .75rem; color: var(--primary-dark); font-weight: 600; }
+input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }

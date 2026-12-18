@@ -169,7 +169,7 @@ app.post('/api/auth/password', auth, wrap(async (req, res) => {
 // ---------- categories ----------
 app.get('/api/categories', auth, wrap(async (req, res) => {
   const rows = await db.query(
-    `SELECT c.id, c.name, c.type, c.color,
+    `SELECT c.id, c.name, c.type, c.color, c.icon,
             (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id) AS count
        FROM categories c WHERE c.user_id = $1 ORDER BY c.type, c.name`,
     [req.userId]
@@ -183,14 +183,16 @@ function categoryInput(body) {
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color || '') ? body.color : '#64748b';
   if (!name) throw new HttpError(400, 'กรุณาระบุชื่อหมวดหมู่');
   if (!TYPES.includes(type)) throw new HttpError(400, 'ประเภทไม่ถูกต้อง');
-  return { name, type, color };
+  // icon: one emoji chosen in the UI; empty = pick automatically from the name (client side)
+  const icon = String(body.icon || '').replace(/[<>"'&s]/g, '').slice(0, 16);
+  return { name, type, color, icon };
 }
 
 app.post('/api/categories', auth, wrap(async (req, res) => {
   const c = categoryInput(req.body);
   const row = await db.one(
-    'INSERT INTO categories (user_id, name, type, color) VALUES ($1, $2, $3, $4) RETURNING id, name, type, color',
-    [req.userId, c.name, c.type, c.color]
+    'INSERT INTO categories (user_id, name, type, color, icon) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, type, color, icon',
+    [req.userId, c.name, c.type, c.color, c.icon]
   );
   res.status(201).json(row);
 }));
@@ -198,8 +200,8 @@ app.post('/api/categories', auth, wrap(async (req, res) => {
 app.put('/api/categories/:id', auth, wrap(async (req, res) => {
   const c = categoryInput(req.body);
   const row = await db.one(
-    'UPDATE categories SET name = $1, type = $2, color = $3 WHERE id = $4 AND user_id = $5 RETURNING id, name, type, color',
-    [c.name, c.type, c.color, Number(req.params.id), req.userId]
+    'UPDATE categories SET name = $1, type = $2, color = $3, icon = $4 WHERE id = $5 AND user_id = $6 RETURNING id, name, type, color, icon',
+    [c.name, c.type, c.color, c.icon, Number(req.params.id), req.userId]
   );
   if (!row) throw new HttpError(404, 'ไม่พบหมวดหมู่');
   res.json(row);
@@ -241,7 +243,7 @@ function buildTxnFilter(req) {
 }
 
 const TXN_SELECT = `SELECT t.id, t.type, t.amount, t.txn_date, t.description, t.method, t.category_id,
-       c.name AS category_name, c.color AS category_color
+       c.name AS category_name, c.color AS category_color, c.icon AS category_icon
   FROM transactions t LEFT JOIN categories c ON c.id = t.category_id`;
 
 app.get('/api/transactions', auth, wrap(async (req, res) => {
@@ -394,11 +396,11 @@ app.get('/api/reports/summary', auth, wrap(async (req, res) => {
   );
 
   const byCategory = await db.query(
-    `SELECT t.type, t.category_id, COALESCE(c.name, 'ไม่ระบุหมวดหมู่') AS name, COALESCE(c.color, '#94a3b8') AS color,
+    `SELECT t.type, t.category_id, COALESCE(c.name, 'ไม่ระบุหมวดหมู่') AS name, COALESCE(c.color, '#94a3b8') AS color, COALESCE(c.icon, '') AS icon,
             SUM(t.amount) AS total, COUNT(*) AS count
        FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
       WHERE ${where}
-      GROUP BY t.type, t.category_id, c.name, c.color
+      GROUP BY t.type, t.category_id, c.name, c.color, c.icon
       ORDER BY t.type, total DESC`,
     params
   );

@@ -104,13 +104,75 @@ async function loadCategories() {
   state.categories = await api('/api/categories');
 }
 
+// ---- category icons: picked by the user, or guessed from the category name ----
+// order matters: the first matching rule wins (e.g. "น้ำมันรถ" must hit ⛽ before 🚗)
+const ICON_RULES = [
+  [/น้ำมัน|fuel|gas/i, '⛽'],
+  [/กาแฟ|coffee|คาเฟ่/i, '☕'],
+  [/อาหาร|ข้าว|food|กับข้าว|ร้านอาหาร/i, '🍜'],
+  [/ชานม|เครื่องดื่ม|น้ำหวาน|drink/i, '🧋'],
+  [/7-?11|เซเว่น|สะดวกซื้อ|มินิมาร์ท/i, '🏪'],
+  [/เช่า|ที่พัก|คอนโด|หอพัก|rent/i, '🏠'],
+  [/ของใช้|ของใช้บ้าน|household/i, '🧺'],
+  [/พ่อ|แม่|ครอบครัว|family/i, '👪'],
+  [/กระปุก|ออม|saving/i, '🐷'],
+  [/เที่ยว|travel|ทริป/i, '✈️'],
+  [/เสื้อผ้า|แฟชั่น|รองเท้า|clothes/i, '👕'],
+  [/ทำบุญ|บริจาค|วัด|donat/i, '🙏'],
+  [/หมอ|สุขภาพ|ยา|โรงพยาบาล|คลินิก|health/i, '🩺'],
+  [/หวย|ลอตเตอรี่|lotto/i, '🎟️'],
+  [/เครื่องสำอาง|cosmetic|makeup/i, '💄'],
+  [/ความงาม|เสริมสวย|ทำผม|ทำเล็บ|สปา|beauty/i, '💅'],
+  [/ผ่อนรถ|รถ|car/i, '🚗'],
+  [/ประกัน|insurance/i, '🛡️'],
+  [/ช้อปออนไลน์|ออนไลน์|shopee|lazada/i, '📦', 'expense'],
+  [/ช้อป|shopping/i, '🛍️'],
+  [/ผ่อน|บัตรเครดิต|หนี้|installment|debt/i, '💳'],
+  [/การศึกษา|เรียน|หนังสือ|คอร์ส|education/i, '📚'],
+  [/น้ำไฟ|ค่าไฟ|ค่าน้ำ|สาธารณูปโภค|utilit/i, '💡'],
+  [/โทรศัพท์|มือถือ|อินเทอร์เน็ต|เน็ต|phone|internet/i, '📱'],
+  [/สังสรรค์|ปาร์ตี้|เลี้ยง|party/i, '🍻'],
+  [/เดินทาง|แท็กซี่|รถเมล์|bts|mrt|grab|taxi|transport/i, '🚌'],
+  [/\bai\b|ซอฟต์แวร์|subscription|สมาชิก|แอป/i, '🤖'],
+  [/ภาษี|tax/i, '🧾'],
+  [/สัตว์|แมว|หมา|pet/i, '🐾'],
+  [/ลูก|เด็ก|kid/i, '🧸'],
+  [/บันเทิง|หนัง|เกม|ดนตรี|movie|game/i, '🎬'],
+  [/ของขวัญ|gift|อั่งเปา/i, '🎁'],
+  [/กีฬา|ฟิตเนส|ยิม|gym|sport/i, '🏋️'],
+  [/เงินเดือน|salary/i, '💼'],
+  [/โบนัส|bonus/i, '🎉'],
+  [/ล่วงเวลา|\bot\b|overtime/i, '⏰'],
+  [/งานเสริม|รายได้เสริม|ฟรีแลนซ์|freelance|สอนพิเศษ/i, '💻'],
+  [/ของเก่า|รีไซเคิล/i, '♻️'],
+  [/ขาย|sale/i, '🛒'],
+  [/ดอกเบี้ย|ปันผล|interest|dividend/i, '🏦'],
+  [/ลงทุน|หุ้น|กองทุน|invest|crypto/i, '📈'],
+  [/คืนเงิน|refund|cashback/i, '↩️'],
+];
+const ICON_CHOICES = ['🍜', '🍔', '🍱', '☕', '🧋', '🍻', '🏪', '🛒', '🛍️', '📦', '👕', '💄', '💅', '🏠', '🧺', '💡', '📱',
+  '⛽', '🚗', '🚌', '✈️', '🩺', '💊', '🛡️', '📚', '🎬', '🎟️', '🎁', '🙏', '👪', '🧸', '🐾', '🏋️', '🤖', '🧾',
+  '💳', '🐷', '💼', '🎉', '⏰', '💻', '♻️', '🏦', '📈', '↩️', '💰', '💸', '⭐'];
+
+function guessIcon(name, type) {
+  for (const [re, icon, scope] of ICON_RULES) {
+    if (scope && scope !== type) continue; // rule limited to income or expense
+    if (re.test(name || '')) return icon;
+  }
+  return type === 'income' ? '💰' : '💸';
+}
+const catIcon = (c) => (c && c.icon) || guessIcon(c?.name, c?.type);
+// small round badge: the emoji on a soft tint of the category colour
+const iconBadge = (icon, color, size = '') =>
+  `<span class="cat-icon ${size}" style="--c:${esc(color || '#94a3b8')}" aria-hidden="true">${esc(icon)}</span>`;
+
 function categoryOptions(type, selected, { includeAll = false } = {}) {
   let html = includeAll ? '<option value="">ทั้งหมด</option><option value="none">ไม่ระบุหมวดหมู่</option>' : '<option value="">— ไม่ระบุ —</option>';
   const groups = type ? [type] : ['income', 'expense'];
   for (const g of groups) {
     const cats = state.categories.filter((c) => c.type === g);
     if (!type) html += `<optgroup label="${g === 'income' ? 'รายรับ' : 'รายจ่าย'}">`;
-    html += cats.map((c) => `<option value="${c.id}" ${String(c.id) === String(selected) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    html += cats.map((c) => `<option value="${c.id}" ${String(c.id) === String(selected) ? 'selected' : ''}>${esc(catIcon(c))} ${esc(c.name)}</option>`).join('');
     if (!type) html += '</optgroup>';
   }
   return html;
@@ -120,7 +182,7 @@ function renderCategories() {
   for (const type of ['income', 'expense']) {
     const list = state.categories.filter((c) => c.type === type);
     $(`#cat-${type}`).innerHTML = list.length
-      ? list.map((c) => `<div class="cat-row" data-id="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span><span class="name">${esc(c.name)}</span><span class="muted">${c.count} รายการ</span></div>`).join('')
+      ? list.map((c) => `<div class="cat-row" data-id="${c.id}">${iconBadge(catIcon(c), c.color)}<span class="name">${esc(c.name)}</span><span class="muted">${c.count} รายการ</span></div>`).join('')
       : '<div class="empty">ยังไม่มีหมวดหมู่</div>';
   }
 }
@@ -135,10 +197,33 @@ function openCategory(cat) {
   f.name.value = cat?.name || '';
   f.type.value = cat?.type || 'expense';
   f.color.value = cat?.color || '#64748b';
+  f.icon.value = cat?.icon || '';
+  renderIconPicker();
   $('#cat-delete').classList.toggle('hidden', !cat);
   $('#cat-error').textContent = '';
   catDialog.showModal();
 }
+// icon picker in the category dialog; the first button means "automatic" and previews the guess
+function renderIconPicker() {
+  const f = $('#cat-form');
+  const auto = guessIcon(f.name.value, f.type.value);
+  const chosen = f.icon.value;
+  $('#cat-icons').innerHTML =
+    `<button type="button" class="icon-btn auto" data-icon="" aria-pressed="${!chosen}" title="เลือกให้อัตโนมัติจากชื่อ">${esc(auto)}<small>อัตโนมัติ</small></button>` +
+    ICON_CHOICES.map((i) => `<button type="button" class="icon-btn" data-icon="${esc(i)}" aria-pressed="${i === chosen}" aria-label="ไอคอน ${esc(i)}">${esc(i)}</button>`).join('');
+}
+$('#cat-icons').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-icon]');
+  if (!b) return;
+  $('#cat-form').icon.value = b.dataset.icon;
+  renderIconPicker();
+});
+['input', 'change'].forEach((ev) => $('#cat-form').addEventListener(ev, (e) => {
+  if (e.target.name === 'name' || e.target.name === 'type') {
+    const autoBtn = $('#cat-icons .auto');
+    if (autoBtn) autoBtn.firstChild.textContent = guessIcon($('#cat-form').name.value, $('#cat-form').type.value);
+  }
+}));
 $('#cat-add').addEventListener('click', () => openCategory());
 document.addEventListener('click', (e) => {
   const row = e.target.closest('.cat-row');
@@ -199,7 +284,7 @@ function renderCatChips(type, selected) {
   f.category_id.value = selected ? String(selected) : '';
   $('#txn-cats').innerHTML = cats.length
     ? cats.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${String(c.id) === String(selected)}">
-        <span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('')
+        ${iconBadge(catIcon(c), c.color, 'sm')}${esc(c.name)}</button>`).join('')
     : '<span class="muted">ยังไม่มีหมวดหมู่ เพิ่มได้ที่เมนูหมวดหมู่</span>';
 }
 $('#txn-cats').addEventListener('click', (e) => {
@@ -250,7 +335,7 @@ function txnTable(items, { showFoot = false } = {}) {
   const rows = items.map((t) => {
     if (t.type === 'income') inc += t.amount; else exp += t.amount;
     const cat = t.category_name
-      ? `<span class="pill"><span class="dot" style="background:${esc(t.category_color)}"></span>${esc(t.category_name)}</span>`
+      ? `<span class="pill">${iconBadge(t.category_icon || guessIcon(t.category_name, t.type), t.category_color, 'xs')}${esc(t.category_name)}</span>`
       : '<span class="pill">ไม่ระบุ</span>';
     return `<tr class="clickable" data-txn="${esc(JSON.stringify(t))}">
       <td>${thDate(t.txn_date)}</td><td>${cat}</td><td>${esc(t.description) || '<span class="muted">-</span>'}</td>
@@ -312,10 +397,10 @@ async function renderDashboard() {
   drawChart('#chart-cat', {
     type: 'doughnut',
     data: {
-      labels: expCats.length ? expCats.map((c) => c.name) : ['ไม่มีข้อมูล'],
+      labels: expCats.length ? expCats.map((c) => `${c.category_id ? c.icon || guessIcon(c.name, c.type) : '❔'} ${c.name}`) : ['ไม่มีข้อมูล'],
       datasets: [{ data: expCats.length ? expCats.map((c) => c.total) : [1], backgroundColor: expCats.length ? expCats.map((c) => c.color) : ['#e2e8f0'] }],
     },
-    options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' }, tooltip: { enabled: !!expCats.length } } },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: expCats.length > 8 ? 'bottom' : 'right' }, tooltip: { enabled: !!expCats.length } } },
   });
 
   $('#dash-recent').innerHTML = txnTable(recent.items);
@@ -398,7 +483,8 @@ function categoryTable(rows, total, type) {
   if (!rows.length) return '<div class="empty">ไม่มีข้อมูล</div>';
   const body = rows.map((r) => {
     const pct = total ? (r.total / total) * 100 : 0;
-    return `<tr><td><span class="dot" style="background:${esc(r.color)}"></span> ${esc(r.name)}</td>
+    const icon = r.category_id ? r.icon || guessIcon(r.name, r.type) : '❔';
+    return `<tr><td><span class="cat-cell">${iconBadge(icon, r.color, 'sm')}${esc(r.name)}</span></td>
       <td class="num">${r.count}</td><td class="num">${money(r.total)}</td>
       <td style="width:30%"><div class="bar"><span style="width:${pct.toFixed(1)}%;background:${esc(r.color)}"></span></div></td>
       <td class="num">${pct.toFixed(1)}%</td></tr>`;
@@ -467,10 +553,10 @@ async function renderReports() {
   drawChart('#chart-rep-cat', {
     type: 'pie',
     data: {
-      labels: expCats.length ? expCats.map((c) => c.name) : ['ไม่มีข้อมูล'],
+      labels: expCats.length ? expCats.map((c) => `${c.category_id ? c.icon || guessIcon(c.name, c.type) : '❔'} ${c.name}`) : ['ไม่มีข้อมูล'],
       datasets: [{ data: expCats.length ? expCats.map((c) => c.total) : [1], backgroundColor: expCats.length ? expCats.map((c) => c.color) : ['#e2e8f0'] }],
     },
-    options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' }, tooltip: { enabled: !!expCats.length } } },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: expCats.length > 8 ? 'bottom' : 'right' }, tooltip: { enabled: !!expCats.length } } },
   });
 }
 
