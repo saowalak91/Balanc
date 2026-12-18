@@ -43,7 +43,7 @@ function drawChart(id, config) {
   charts[id]?.destroy();
   charts[id] = new Chart($(id), config);
 }
-if (window.Chart) Chart.defaults.font.family = "'Sarabun', system-ui, sans-serif";
+if (window.Chart) Chart.defaults.font.family = "'IBM Plex Sans Thai', 'Sarabun', system-ui, sans-serif";
 
 // ================= state =================
 const state = { user: null, categories: [], txnPage: 1, lastReportQuery: null };
@@ -278,8 +278,8 @@ async function renderDashboard() {
   drawChart('#chart-trend', {
     type: 'bar',
     data: { labels, datasets: [
-      { label: 'รายรับ', data: inc, backgroundColor: '#16a34a', borderRadius: 4 },
-      { label: 'รายจ่าย', data: exp, backgroundColor: '#dc2626', borderRadius: 4 },
+      { label: 'รายรับ', data: inc, backgroundColor: '#059669', borderRadius: 4 },
+      { label: 'รายจ่าย', data: exp, backgroundColor: '#e11d48', borderRadius: 4 },
     ] },
     options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
   });
@@ -434,8 +434,8 @@ async function renderReports() {
     data: {
       labels: series.map((x) => (useMonthly ? thMonth(x.period) : thDate(x.period))),
       datasets: [
-        { label: 'รายรับ', data: series.map((x) => x.income), backgroundColor: '#16a34a', borderColor: '#16a34a', tension: .3 },
-        { label: 'รายจ่าย', data: series.map((x) => x.expense), backgroundColor: '#dc2626', borderColor: '#dc2626', tension: .3 },
+        { label: 'รายรับ', data: series.map((x) => x.income), backgroundColor: '#059669', borderColor: '#059669', tension: .3 },
+        { label: 'รายจ่าย', data: series.map((x) => x.expense), backgroundColor: '#e11d48', borderColor: '#e11d48', tension: .3 },
       ],
     },
     options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
