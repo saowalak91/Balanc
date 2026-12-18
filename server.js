@@ -462,7 +462,8 @@ app.get('/api/reports/export.csv', auth, wrap(async (req, res) => {
 
 // ---------- static + errors ----------
 app.use('/api', (req, res) => res.status(404).json({ error: 'ไม่พบ API' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: IS_PROD ? '1h' : 0 }));
+// no-cache = browsers always check for a newer file (cheap 304 via ETag), so a deploy shows up immediately
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 // eslint-disable-next-line no-unused-vars
