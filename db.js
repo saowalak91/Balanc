@@ -73,10 +73,17 @@ async function init() {
     const { Pool } = require('pg');
     const url = process.env.DATABASE_URL;
     // Render internal URLs don't need SSL; external ones do.
-    const needSsl = process.env.PGSSL === 'true' || /render\.com/.test(url);
-    pool = new Pool({ connectionString: url, ssl: needSsl ? { rejectUnauthorized: false } : false });
+    const needSsl = process.env.PGSSL === 'true' || /render\.com|neon\.tech|supabase\.(co|com)|sslmode=require/.test(url);
+    // DB_SCHEMA lets Balanc share a database with other apps without table-name clashes.
+    const schema = process.env.DB_SCHEMA || 'public';
+    if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error('DB_SCHEMA must be a lowercase identifier');
+    const ssl = needSsl ? { rejectUnauthorized: false } : false;
+    const setup = new Pool({ connectionString: url, ssl, max: 1 });
+    await setup.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+    await setup.end();
+    pool = new Pool({ connectionString: url, ssl, options: `-c search_path=${schema}` });
     await pool.query(PG_SCHEMA);
-    console.log('[db] PostgreSQL connected');
+    console.log(`[db] PostgreSQL connected (schema: ${schema})`);
   } else {
     const { DatabaseSync } = require('node:sqlite');
     const dir = path.join(__dirname, 'data');
