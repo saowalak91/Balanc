@@ -118,7 +118,7 @@ tfoot td { font-weight: 700; background: #f8fafc; }
 .cat-row .name { flex: 1; }
 
 /* dialog */
-dialog { border: 0; border-radius: 16px; padding: 1.5rem; width: min(440px, calc(100vw - 2rem)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+dialog { border: 0; border-radius: 16px; padding: 1.5rem; width: min(480px, calc(100vw - 2rem)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .dialog-actions { display: flex; gap: .5rem; margin-top: .5rem; }
 .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: 1rem; }
@@ -158,3 +158,18 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .file-drop:hover { background: var(--primary-soft); }
 .file-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .notice { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
+/* transaction dialog: category chips + method segments */
+.field { margin-bottom: .9rem; }
+.field-label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+.chip-grid { display: flex; flex-wrap: wrap; gap: .4rem; max-height: 176px; overflow-y: auto; padding: 2px; }
+.chip { font: inherit; font-size: .9rem; display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: .4rem .85rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); cursor: pointer; }
+.chip:hover { border-color: #7dd3fc; }
+.chip[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+.chip:focus-visible { outline: 3px solid var(--primary-soft); }
+.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.seg label { margin: 0; position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; text-align: center; padding: .55rem .25rem; border: 1px solid var(--line); border-radius: 10px; color: var(--text); cursor: pointer; }
+.seg input:checked + span { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+.seg input:focus-visible + span { outline: 3px solid var(--primary-soft); }

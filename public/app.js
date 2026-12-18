@@ -179,17 +179,41 @@ function openTxn(txn, presetType) {
   f.querySelector(`input[name=type][value=${type}]`).checked = true;
   f.amount.value = txn?.amount ?? '';
   f.txn_date.value = txn?.txn_date || today();
-  f.category_id.innerHTML = categoryOptions(type, txn?.category_id);
-  f.method.value = txn?.method || 'cash';
+  renderCatChips(type, txn?.category_id);
+  f.method.value = txn?.method || defaultMethod(type);
   f.description.value = txn?.description || '';
   $('#txn-delete').classList.toggle('hidden', !txn);
   $('#txn-error').textContent = '';
   txnDialog.showModal();
   f.amount.focus();
 }
+// expenses are usually paid by transfer; income keeps cash as before
+const defaultMethod = (type) => (type === 'expense' ? 'transfer' : 'cash');
+
+// category picker: tap-friendly chips, most-used first
+function renderCatChips(type, selected) {
+  const f = $('#txn-form');
+  const cats = state.categories
+    .filter((c) => c.type === type)
+    .sort((a, b) => (b.count || 0) - (a.count || 0) || a.name.localeCompare(b.name, 'th'));
+  f.category_id.value = selected ? String(selected) : '';
+  $('#txn-cats').innerHTML = cats.length
+    ? cats.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${String(c.id) === String(selected)}">
+        <span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('')
+    : '<span class="muted">ยังไม่มีหมวดหมู่ เพิ่มได้ที่เมนูหมวดหมู่</span>';
+}
+$('#txn-cats').addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-cat]');
+  if (!chip) return;
+  const turnOn = chip.getAttribute('aria-pressed') !== 'true'; // tapping the selected chip clears it
+  $$('#txn-cats .chip').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+  chip.setAttribute('aria-pressed', String(turnOn));
+  $('#txn-form').category_id.value = turnOn ? chip.dataset.cat : '';
+});
 $$('#txn-form input[name=type]').forEach((r) =>
   r.addEventListener('change', () => {
-    $('#txn-form').category_id.innerHTML = categoryOptions(r.value);
+    renderCatChips(r.value);
+    if (!editingTxn) $('#txn-form').method.value = defaultMethod(r.value);
   })
 );
 document.addEventListener('click', (e) => {

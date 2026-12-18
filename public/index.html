@@ -188,10 +188,20 @@
       </div>
       <label>จำนวนเงิน (บาท)<input name="amount" type="number" step="0.01" min="0.01" required inputmode="decimal" /></label>
       <label>วันที่<input name="txn_date" type="date" required /></label>
-      <label>หมวดหมู่<select name="category_id"></select></label>
-      <label>ช่องทาง
-        <select name="method"><option value="cash">เงินสด</option><option value="transfer">โอน</option><option value="card">บัตร</option><option value="other">อื่น ๆ</option></select>
-      </label>
+      <div class="field">
+        <span class="field-label" id="txn-cats-label">หมวดหมู่</span>
+        <div class="chip-grid" id="txn-cats" role="group" aria-labelledby="txn-cats-label"></div>
+        <input type="hidden" name="category_id" />
+      </div>
+      <div class="field">
+        <span class="field-label" id="txn-method-label">ช่องทาง</span>
+        <div class="seg" role="radiogroup" aria-labelledby="txn-method-label">
+          <label><input type="radio" name="method" value="transfer" /><span>โอน</span></label>
+          <label><input type="radio" name="method" value="cash" /><span>เงินสด</span></label>
+          <label><input type="radio" name="method" value="card" /><span>บัตร</span></label>
+          <label><input type="radio" name="method" value="other" /><span>อื่น ๆ</span></label>
+        </div>
+      </div>
       <label>รายละเอียด<input name="description" maxlength="300" /></label>
       <div class="error" id="txn-error"></div>
       <div class="dialog-actions">
