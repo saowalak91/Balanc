@@ -3,6 +3,7 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 const db = require('./db');
 
 const app = express();
@@ -463,8 +464,17 @@ app.get('/api/reports/export.csv', auth, wrap(async (req, res) => {
 // ---------- static + errors ----------
 app.use('/api', (req, res) => res.status(404).json({ error: 'ไม่พบ API' }));
 // no-cache = browsers always check for a newer file (cheap 304 via ETag), so a deploy shows up immediately
-app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// index.html links app.js/style.css with ?v=<hash of their contents>, so every deploy gets new URLs
+// and a browser can never pair a new page with an old cached script.
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const ASSET_VERSION = crypto.createHash('sha1')
+  .update(['app.js', 'style.css', 'logo.svg'].map((f) => fs.readFileSync(path.join(PUBLIC_DIR, f))).join(''))
+  .digest('hex').slice(0, 10);
+const INDEX_HTML = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8').split('__V__').join(ASSET_VERSION);
+const sendIndex = (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(INDEX_HTML);
+app.get(['/', '/index.html'], sendIndex);
+app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+app.get('*', sendIndex);
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
