@@ -6,6 +6,8 @@
   <title>Balanc — ระบบรายรับรายจ่าย</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <meta name="theme-color" content="#0f172a" />
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
   <script src="/app.js" defer></script>
@@ -14,7 +16,10 @@
   <!-- ===== Login ===== -->
   <section id="auth-view" class="auth hidden">
     <div class="auth-card">
-      <div class="brand big">฿ Balanc</div>
+      <div class="brand big">
+        <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0f172a"/><rect x="13" y="11" width="21" height="12" rx="6" fill="#22c55e"/><rect x="13" y="25" width="24" height="12" rx="6" fill="#f87171"/><rect x="13" y="11" width="6" height="26" rx="2" fill="#fff"/></svg>
+        <span>Balanc</span>
+      </div>
       <p class="muted">ระบบบันทึกรายรับ-รายจ่าย และรายงานสรุป</p>
       <div class="tabs" id="auth-tabs">
         <button data-mode="login" class="active">เข้าสู่ระบบ</button>
@@ -33,7 +38,10 @@
   <!-- ===== App shell ===== -->
   <div id="app-view" class="shell hidden">
     <aside class="sidebar">
-      <div class="brand">฿ Balanc</div>
+      <div class="brand">
+        <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="11" fill="#0f172a" stroke="#334155" stroke-width="2"/><rect x="13" y="11" width="21" height="12" rx="6" fill="#22c55e"/><rect x="13" y="25" width="24" height="12" rx="6" fill="#f87171"/><rect x="13" y="11" width="6" height="26" rx="2" fill="#fff"/></svg>
+        <span>Balanc</span>
+      </div>
       <nav>
         <a href="#/dashboard" data-route="dashboard">📊 ภาพรวม</a>
         <a href="#/transactions" data-route="transactions">🧾 รายการเงินเข้า-ออก</a>
