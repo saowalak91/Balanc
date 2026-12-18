@@ -18,7 +18,9 @@ if (!SECRET) {
 }
 
 app.set('trust proxy', 1); // Render sits behind a proxy
-app.use(express.json({ limit: '100kb' }));
+const jsonSmall = express.json({ limit: '100kb' });
+const jsonLarge = express.json({ limit: '10mb' });
+app.use((req, res, next) => (req.path === '/api/import' ? jsonLarge : jsonSmall)(req, res, next));
 app.use(cookieParser());
 
 // ---------- helpers ----------
@@ -300,6 +302,78 @@ app.delete('/api/transactions/:id', auth, wrap(async (req, res) => {
   const row = await db.one('DELETE FROM transactions WHERE id = $1 AND user_id = $2 RETURNING id', [Number(req.params.id), req.userId]);
   if (!row) throw new HttpError(404, 'ไม่พบรายการ');
   res.json({ ok: true });
+}));
+
+// ---------- import ----------
+// Body: { source, items: [{ type, amount, txn_date, description, method, category_name, import_key }] }
+// Rows are parsed in the browser (MoneyPod .xlsx, Balanc .csv); the server validates, creates missing
+// categories and skips rows whose import_key was already imported, so re-importing a file is safe.
+const IMPORT_COLORS = ['#0284c7', '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#6366f1', '#84cc16', '#06b6d4', '#f43f5e', '#64748b'];
+const MAX_IMPORT_ROWS = 20000;
+
+app.post('/api/import', auth, wrap(async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  if (!items.length) throw new HttpError(400, 'ไม่พบรายการที่จะนำเข้า');
+  if (items.length > MAX_IMPORT_ROWS) throw new HttpError(400, `นำเข้าได้ครั้งละไม่เกิน ${MAX_IMPORT_ROWS.toLocaleString()} รายการ`);
+
+  // validate everything first, so a bad row stops the import before anything is written
+  const rows = items.map((it, i) => {
+    try {
+      const type = String(it.type || '');
+      if (!TYPES.includes(type)) throw new HttpError(400, 'ประเภทไม่ถูกต้อง');
+      return {
+        type,
+        amount: parseAmount(it.amount),
+        txnDate: parseDate(it.txn_date),
+        description: String(it.description || '').trim().slice(0, 300),
+        method: METHODS.includes(it.method) ? it.method : 'cash',
+        categoryName: String(it.category_name || '').trim().slice(0, 60),
+        importKey: it.import_key ? String(it.import_key).slice(0, 200) : null,
+      };
+    } catch (err) {
+      throw new HttpError(400, `แถวที่ ${i + 1}: ${err.message}`);
+    }
+  });
+
+  // resolve categories by name + type, creating the missing ones
+  const existing = await db.query('SELECT id, name, type FROM categories WHERE user_id = $1', [req.userId]);
+  const catMap = new Map(existing.map((c) => [`${c.type}|${c.name.toLowerCase()}`, c.id]));
+  const createdCategories = [];
+  for (const r of rows) {
+    if (!r.categoryName) continue;
+    const key = `${r.type}|${r.categoryName.toLowerCase()}`;
+    if (!catMap.has(key)) {
+      const color = IMPORT_COLORS[createdCategories.length % IMPORT_COLORS.length];
+      const c = await db.one(
+        'INSERT INTO categories (user_id, name, type, color) VALUES ($1, $2, $3, $4) RETURNING id',
+        [req.userId, r.categoryName, r.type, color]
+      );
+      catMap.set(key, c.id);
+      createdCategories.push(r.categoryName);
+    }
+    r.categoryId = catMap.get(key);
+  }
+
+  // insert in chunks; ON CONFLICT skips rows already imported (same user + import_key)
+  let imported = 0;
+  const CHUNK = 200;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    const params = [];
+    const values = chunk.map((r) => {
+      params.push(req.userId, r.categoryId || null, r.type, r.amount, r.txnDate, r.description, r.method, r.importKey);
+      const b = params.length - 8;
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8})`;
+    });
+    const inserted = await db.query(
+      `INSERT INTO transactions (user_id, category_id, type, amount, txn_date, description, method, import_key)
+       VALUES ${values.join(', ')} ON CONFLICT DO NOTHING RETURNING id`,
+      params
+    );
+    imported += inserted.length;
+  }
+
+  res.json({ received: rows.length, imported, skipped: rows.length - imported, created_categories: createdCategories });
 }));
 
 // ---------- reports ----------

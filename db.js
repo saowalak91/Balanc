@@ -83,6 +83,8 @@ async function init() {
     await setup.end();
     pool = new Pool({ connectionString: url, ssl, options: `-c search_path=${schema}` });
     await pool.query(PG_SCHEMA);
+    await pool.query(`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS import_key TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_txn_import ON transactions(user_id, import_key);`);
     console.log(`[db] PostgreSQL connected (schema: ${schema})`);
   } else {
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SQLITE !== 'true') {
@@ -98,6 +100,9 @@ async function init() {
     sqlite = new DatabaseSync(file);
     sqlite.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
     sqlite.exec(SQLITE_SCHEMA);
+    const cols = sqlite.prepare('PRAGMA table_info(transactions)').all().map((c) => c.name);
+    if (!cols.includes('import_key')) sqlite.exec('ALTER TABLE transactions ADD COLUMN import_key TEXT');
+    sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_txn_import ON transactions(user_id, import_key)');
     console.log('[db] SQLite (local) at', file);
   }
 }

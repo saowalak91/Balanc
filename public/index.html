@@ -47,6 +47,7 @@
         <a href="#/transactions" data-route="transactions">🧾 รายการเงินเข้า-ออก</a>
         <a href="#/reports" data-route="reports">📈 รายงานสรุป</a>
         <a href="#/categories" data-route="categories">🏷️ หมวดหมู่</a>
+        <a href="#/import" data-route="import">📥 นำเข้าข้อมูล</a>
         <a href="#/account" data-route="account">⚙️ บัญชีผู้ใช้</a>
       </nav>
       <div class="sidebar-foot">
@@ -143,6 +144,22 @@
           <div class="card"><h3 class="t-income">หมวดรายรับ</h3><div id="cat-income"></div></div>
           <div class="card"><h3 class="t-expense">หมวดรายจ่าย</h3><div id="cat-expense"></div></div>
         </div>
+      </section>
+
+      <!-- Import -->
+      <section data-view="import" class="view">
+        <header class="page-head"><h1>นำเข้าข้อมูล</h1></header>
+        <div class="card">
+          <h3>เลือกไฟล์</h3>
+          <p class="muted" style="margin-top:0">รองรับไฟล์สำรองข้อมูลจาก <b>Moneypod</b> (.xlsx) และไฟล์ CSV ที่ส่งออกจาก <b>Balanc</b>
+            ระบบจะแสดงตัวอย่างให้ตรวจก่อน และข้ามรายการที่เคยนำเข้าแล้ว จึงนำเข้าไฟล์เดิมซ้ำได้อย่างปลอดภัย</p>
+          <label class="file-drop">
+            <input type="file" id="import-file" accept=".xlsx,.xls,.csv" />
+            <span>คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</span>
+          </label>
+          <div class="error" id="import-error"></div>
+        </div>
+        <div id="import-preview"></div>
       </section>
 
       <!-- Account -->

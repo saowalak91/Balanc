@@ -450,6 +450,211 @@ async function renderReports() {
   });
 }
 
+// ================= import =================
+const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+let pendingImport = null;
+
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = SHEETJS_URL;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('โหลดตัวอ่านไฟล์ Excel ไม่สำเร็จ ลองใหม่อีกครั้ง'));
+    document.head.appendChild(s);
+  });
+}
+
+async function readWorkbook(file) {
+  await loadSheetJS();
+  if (/\.csv$/i.test(file.name)) {
+    const text = (await file.text()).replace(/^﻿/, '');
+    return XLSX.read(text, { type: 'string', raw: true });
+  }
+  return XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+}
+
+const sheetRows = (wb, name) => XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '', raw: true });
+const cellText = (v) => String(v ?? '').trim();
+
+function toYmd(v) {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) return ymd(v);
+  const s = cellText(v);
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // d/m/yyyy, Buddhist year allowed
+  if (m) {
+    const y = Number(m[3]) > 2400 ? Number(m[3]) - 543 : Number(m[3]);
+    return `${y}-${pad(m[2])}-${pad(m[1])}`;
+  }
+  return null;
+}
+const toAmount = (v) => (typeof v === 'number' ? v : Number(cellText(v).replace(/[,\s฿]/g, '')));
+
+const TYPE_WORDS = { 'รายจ่าย': 'expense', 'รายรับ': 'income', expense: 'expense', income: 'income' };
+function methodFromWallet(w) {
+  const s = cellText(w);
+  if (!s || /เงินสด|cash/i.test(s)) return 'cash';
+  if (/บัตร|เครดิต|card|credit/i.test(s)) return 'card';
+  return 'transfer';
+}
+
+// Each row gets a stable key so re-importing the same file skips what is already there.
+// Identical rows inside one file stay distinct through the occurrence counter.
+function makeKeyer(prefix) {
+  const seen = {};
+  return (parts) => {
+    const base = `${prefix}|${parts.join('|')}`;
+    seen[base] = (seen[base] || 0) + 1;
+    return `${base}|${seen[base]}`;
+  };
+}
+
+function parseMoneypod(wb) {
+  const key = makeKeyer('moneypod');
+  const items = [], skipped = {};
+  for (const r of sheetRows(wb, 'รายการธุรกรรม')) {
+    const typeWord = cellText(r['ประเภทรายการ']);
+    const type = TYPE_WORDS[typeWord];
+    const date = toYmd(r['วันที่ทำรายการ']);
+    const amount = Math.abs(toAmount(r['จำนวนเงิน']));
+    if (!type) { const why = `${typeWord || 'ไม่ระบุประเภท'} (ยังไม่รองรับ)`; skipped[why] = (skipped[why] || 0) + 1; continue; }
+    if (!date || !(amount > 0)) { skipped['วันที่หรือจำนวนเงินไม่ครบ'] = (skipped['วันที่หรือจำนวนเงินไม่ครบ'] || 0) + 1; continue; }
+    const name = cellText(r['ชื่อรายการ']);
+    const memo = cellText(r['บันทึกช่วยจำ']);
+    const cat = cellText(r['หมวดหมู่']);
+    items.push({
+      type, amount, txn_date: date,
+      description: [name, memo && memo !== '-' ? memo : ''].filter(Boolean).join(' — '),
+      method: methodFromWallet(r['กระเป๋า']),
+      category_name: cat === '-' ? '' : cat,
+      import_key: key([cellText(r['วันที่ทำรายการ']), type, amount, name]),
+    });
+  }
+  return { source: 'Moneypod', items, skipped };
+}
+
+function parseBalancCsv(wb) {
+  const key = makeKeyer('balanc');
+  const methodCode = Object.fromEntries(Object.entries(METHOD_TH).map(([k, v]) => [v, k]));
+  const unprotect = (s) => cellText(s).replace(/^'([=+\-@])/, '$1');
+  const items = [], skipped = {};
+  for (const r of sheetRows(wb, wb.SheetNames[0])) {
+    const date = toYmd(r['วันที่']);
+    if (!date) continue; // total rows at the end have no date
+    const inc = toAmount(r['รายรับ']), exp = toAmount(r['รายจ่าย']);
+    const type = inc > 0 ? 'income' : exp > 0 ? 'expense' : TYPE_WORDS[cellText(r['ประเภท'])];
+    const amount = type === 'income' ? inc : exp;
+    if (!type || !(amount > 0)) { skipped['จำนวนเงินไม่ครบ'] = (skipped['จำนวนเงินไม่ครบ'] || 0) + 1; continue; }
+    const cat = unprotect(r['หมวดหมู่']);
+    const description = unprotect(r['รายละเอียด']);
+    items.push({
+      type, amount, txn_date: date, description,
+      method: methodCode[cellText(r['ช่องทาง'])] || 'cash',
+      category_name: cat === 'ไม่ระบุ' ? '' : cat,
+      import_key: key([date, type, amount, description]),
+    });
+  }
+  return { source: 'Balanc CSV', items, skipped };
+}
+
+function parseImport(wb) {
+  if (wb.SheetNames.includes('รายการธุรกรรม')) return parseMoneypod(wb);
+  const first = sheetRows(wb, wb.SheetNames[0])[0] || {};
+  if ('วันที่' in first && 'รายรับ' in first && 'รายจ่าย' in first) return parseBalancCsv(wb);
+  throw new Error('ไม่รู้จักรูปแบบไฟล์นี้ รองรับไฟล์สำรองข้อมูลจาก Moneypod (.xlsx) และ CSV ที่ส่งออกจาก Balanc');
+}
+
+function renderImportPreview(p) {
+  const { items } = p;
+  const dates = items.map((i) => i.txn_date).sort();
+  const inc = items.filter((i) => i.type === 'income').reduce((s, i) => s + i.amount, 0);
+  const exp = items.filter((i) => i.type === 'expense').reduce((s, i) => s + i.amount, 0);
+  const known = new Set(state.categories.map((c) => `${c.type}|${c.name.toLowerCase()}`));
+  const cats = {};
+  for (const i of items) {
+    const name = i.category_name || 'ไม่ระบุหมวดหมู่';
+    const k = `${i.type}|${name}`;
+    cats[k] = cats[k] || { name, type: i.type, count: 0, total: 0, isNew: !!i.category_name && !known.has(`${i.type}|${i.category_name.toLowerCase()}`) };
+    cats[k].count++; cats[k].total += i.amount;
+  }
+  const catRows = Object.values(cats).sort((a, b) => b.total - a.total).map((c) => `<tr>
+      <td>${esc(c.name)} ${c.isNew ? '<span class="pill">สร้างใหม่</span>' : ''}</td>
+      <td>${c.type === 'income' ? 'รายรับ' : 'รายจ่าย'}</td>
+      <td class="num">${c.count}</td><td class="num amt-${c.type}">${money(c.total)}</td></tr>`).join('');
+  const skippedList = Object.entries(p.skipped);
+  const sample = items.slice(0, 15).map((i) => `<tr><td>${thDate(i.txn_date)}</td><td>${esc(i.category_name || '-')}</td>
+      <td>${esc(i.description) || '<span class="muted">-</span>'}</td><td>${METHOD_TH[i.method]}</td>
+      <td class="num amt-${i.type}">${i.type === 'income' ? '+' : '−'}${money(i.amount)}</td></tr>`).join('');
+
+  $('#import-preview').innerHTML = `
+    <div class="stats">
+      ${statCard('', 'ไฟล์จาก', esc(p.source), esc(p.fileName))}
+      ${statCard('net', 'รายการที่จะนำเข้า', items.length.toLocaleString('th-TH'), dates.length ? `${thDate(dates[0])} – ${thDate(dates[dates.length - 1])}` : '')}
+      ${statCard('income', 'รายรับรวม', money(inc))}
+      ${statCard('expense', 'รายจ่ายรวม', money(exp))}
+    </div>
+    ${p.source === 'Balanc CSV' ? `<div class="card notice">ไฟล์ CSV ของ Balanc ใช้สำหรับกู้คืนข้อมูลเข้าบัญชีใหม่หรือบัญชีที่ยังไม่มีรายการเหล่านี้ ถ้านำเข้าบัญชีที่มีรายการเดียวกันอยู่แล้ว จะเกิดรายการซ้ำ</div>` : ''}
+    ${skippedList.length ? `<div class="card notice">ข้ามรายการที่นำเข้าไม่ได้: ${skippedList.map(([k, v]) => `${esc(k)} ${v} รายการ`).join(', ')}</div>` : ''}
+    <div class="grid-2">
+      <div class="card"><h3>หมวดหมู่</h3><div class="table-wrap"><table>
+        <thead><tr><th>หมวดหมู่</th><th>ประเภท</th><th class="num">รายการ</th><th class="num">จำนวนเงิน</th></tr></thead>
+        <tbody>${catRows}</tbody></table></div></div>
+      <div class="card"><h3>ยืนยันการนำเข้า</h3>
+        <p>จะเพิ่ม <b>${items.length.toLocaleString('th-TH')}</b> รายการเข้าบัญชีของคุณ
+          ${Object.values(cats).some((c) => c.isNew) ? 'และสร้างหมวดหมู่ที่ยังไม่มีให้อัตโนมัติ' : ''}</p>
+        <p class="muted">รายการที่เคยนำเข้าจากไฟล์นี้แล้วจะถูกข้าม ไม่เกิดรายการซ้ำ</p>
+        <div class="error" id="import-run-error"></div>
+        <button class="btn primary" id="import-run" ${items.length ? '' : 'disabled'}>นำเข้า ${items.length.toLocaleString('th-TH')} รายการ</button>
+      </div>
+    </div>
+    <div class="card"><h3>ตัวอย่าง ${Math.min(15, items.length)} รายการแรก</h3><div class="table-wrap"><table>
+      <thead><tr><th>วันที่</th><th>หมวดหมู่</th><th>รายละเอียด</th><th>ช่องทาง</th><th class="num">จำนวนเงิน</th></tr></thead>
+      <tbody>${sample}</tbody></table></div></div>`;
+}
+
+$('#import-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  $('#import-error').textContent = '';
+  $('#import-preview').innerHTML = '';
+  pendingImport = null;
+  if (!file) return;
+  try {
+    $('#import-preview').innerHTML = '<div class="card empty">กำลังอ่านไฟล์...</div>';
+    const parsed = parseImport(await readWorkbook(file));
+    if (!parsed.items.length) throw new Error('ไม่พบรายการรายรับ-รายจ่ายในไฟล์นี้');
+    pendingImport = { ...parsed, fileName: file.name };
+    renderImportPreview(pendingImport);
+  } catch (err) {
+    $('#import-preview').innerHTML = '';
+    $('#import-error').textContent = err.message;
+  }
+});
+
+$('#import-preview').addEventListener('click', async (e) => {
+  if (e.target.id !== 'import-run' || !pendingImport) return;
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = 'กำลังนำเข้า...';
+  try {
+    const r = await api('/api/import', { method: 'POST', body: { source: pendingImport.source, items: pendingImport.items } });
+    await loadCategories();
+    pendingImport = null;
+    $('#import-file').value = '';
+    $('#import-preview').innerHTML = `<div class="card">
+      <h3 class="t-income">นำเข้าเรียบร้อย</h3>
+      <p>เพิ่มใหม่ <b>${r.imported.toLocaleString('th-TH')}</b> รายการ
+        ${r.skipped ? ` · ข้าม ${r.skipped.toLocaleString('th-TH')} รายการที่มีอยู่แล้ว` : ''}
+        ${r.created_categories.length ? ` · สร้างหมวดหมู่ใหม่ ${r.created_categories.length} หมวด (${r.created_categories.map(esc).join(', ')})` : ''}</p>
+      <div class="actions"><a class="btn primary" href="#/transactions">ดูรายการ</a><a class="btn" href="#/reports">ดูรายงาน</a></div></div>`;
+    toast('นำเข้าข้อมูลเรียบร้อย');
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = 'ลองอีกครั้ง';
+    $('#import-run-error').textContent = err.message;
+  }
+});
+
 // ================= router =================
 const routes = {
   dashboard: renderDashboard,
@@ -457,6 +662,7 @@ const routes = {
   reports: renderReports,
   categories: async () => { await loadCategories(); renderCategories(); },
   account: async () => {},
+  import: async () => {},
 };
 function currentRoute() {
   const r = location.hash.replace(/^#\/?/, '');
