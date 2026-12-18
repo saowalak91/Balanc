@@ -85,6 +85,12 @@ async function init() {
     await pool.query(PG_SCHEMA);
     console.log(`[db] PostgreSQL connected (schema: ${schema})`);
   } else {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SQLITE !== 'true') {
+      throw new Error(
+        'DATABASE_URL is not set. On Render, add it under the service\'s Environment tab ' +
+        '(SQLite data would be lost on every deploy).'
+      );
+    }
     const { DatabaseSync } = require('node:sqlite');
     const dir = path.join(__dirname, 'data');
     fs.mkdirSync(dir, { recursive: true });
