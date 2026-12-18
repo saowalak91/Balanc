@@ -430,12 +430,12 @@ async function renderReports() {
 
   const series = useMonthly ? r.byMonth : r.byDay;
   drawChart('#chart-rep-trend', {
-    type: useMonthly ? 'bar' : 'line',
+    type: 'bar',
     data: {
       labels: series.map((x) => (useMonthly ? thMonth(x.period) : thDate(x.period))),
       datasets: [
-        { label: 'รายรับ', data: series.map((x) => x.income), backgroundColor: '#059669', borderColor: '#059669', tension: .3 },
-        { label: 'รายจ่าย', data: series.map((x) => x.expense), backgroundColor: '#e11d48', borderColor: '#e11d48', tension: .3 },
+        { label: 'รายรับ', data: series.map((x) => x.income), backgroundColor: '#059669', borderRadius: 4 },
+        { label: 'รายจ่าย', data: series.map((x) => x.expense), backgroundColor: '#e11d48', borderRadius: 4 },
       ],
     },
     options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },

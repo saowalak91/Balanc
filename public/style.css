@@ -99,6 +99,7 @@ label { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; col
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+td:first-child, th:first-child { white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; font-size: .85rem; background: #f8fbfd; }
 tbody tr.clickable { cursor: pointer; }
 tbody tr.clickable:hover { background: #f8fafc; }
@@ -127,8 +128,8 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .type-toggle input[value=income]:checked + span { background: var(--income); color: #fff; border-color: var(--income); }
 .type-toggle input[value=expense]:checked + span { background: var(--expense); color: #fff; border-color: var(--expense); }
 
-.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(150%); background: #0f172a; color: #fff; padding: .7rem 1.2rem; border-radius: 10px; transition: transform .25s; z-index: 50; }
-.toast.show { transform: translateX(-50%) translateY(0); }
+.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(200%); visibility: hidden; background: #0f172a; color: #fff; padding: .7rem 1.2rem; border-radius: 10px; transition: transform .25s, visibility .25s; z-index: 50; }
+.toast.show { transform: translateX(-50%) translateY(0); visibility: visible; }
 .toast.err { background: var(--expense); }
 
 .report-title { display: none; }
