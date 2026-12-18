@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Balanc — ระบบรายรับรายจ่าย</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- ===== Login ===== -->
+  <section id="auth-view" class="auth hidden">
+    <div class="auth-card">
+      <div class="brand big">฿ Balanc</div>
+      <p class="muted">ระบบบันทึกรายรับ-รายจ่าย และรายงานสรุป</p>
+      <div class="tabs" id="auth-tabs">
+        <button data-mode="login" class="active">เข้าสู่ระบบ</button>
+        <button data-mode="register">สมัครสมาชิก</button>
+      </div>
+      <form id="auth-form">
+        <label>ชื่อผู้ใช้<input name="username" autocomplete="username" required /></label>
+        <label class="reg-only hidden">ชื่อที่แสดง<input name="display_name" /></label>
+        <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required /></label>
+        <div class="error" id="auth-error"></div>
+        <button class="btn primary block" type="submit" id="auth-submit">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== App shell ===== -->
+  <div id="app-view" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand">฿ Balanc</div>
+      <nav>
+        <a href="#/dashboard" data-route="dashboard">📊 ภาพรวม</a>
+        <a href="#/transactions" data-route="transactions">🧾 รายการเงินเข้า-ออก</a>
+        <a href="#/reports" data-route="reports">📈 รายงานสรุป</a>
+        <a href="#/categories" data-route="categories">🏷️ หมวดหมู่</a>
+        <a href="#/account" data-route="account">⚙️ บัญชีผู้ใช้</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="me-name" class="muted"></div>
+        <button class="btn ghost small" id="logout-btn">ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- Dashboard -->
+      <section data-view="dashboard" class="view">
+        <header class="page-head">
+          <h1>ภาพรวม</h1>
+          <div class="actions">
+            <input type="month" id="dash-month" />
+            <button class="btn income" data-quick="income">+ รายรับ</button>
+            <button class="btn expense" data-quick="expense">− รายจ่าย</button>
+          </div>
+        </header>
+        <div class="stats" id="dash-stats"></div>
+        <div class="grid-2">
+          <div class="card"><h3>รายรับ-รายจ่าย 12 เดือนล่าสุด</h3><div class="chart-box"><canvas id="chart-trend"></canvas></div></div>
+          <div class="card"><h3>สัดส่วนรายจ่ายตามหมวดหมู่ (เดือนนี้)</h3><div class="chart-box"><canvas id="chart-cat"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>รายการล่าสุด</h3><a href="#/transactions">ดูทั้งหมด →</a></div>
+          <div id="dash-recent"></div>
+        </div>
+      </section>
+
+      <!-- Transactions -->
+      <section data-view="transactions" class="view">
+        <header class="page-head">
+          <h1>รายการเงินเข้า-ออก</h1>
+          <div class="actions">
+            <button class="btn income" data-quick="income">+ รายรับ</button>
+            <button class="btn expense" data-quick="expense">− รายจ่าย</button>
+          </div>
+        </header>
+        <form class="card filters" id="txn-filters">
+          <label>ตั้งแต่<input type="date" name="from" /></label>
+          <label>ถึง<input type="date" name="to" /></label>
+          <label>ประเภท
+            <select name="type"><option value="">ทั้งหมด</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option></select>
+          </label>
+          <label>หมวดหมู่<select name="category_id"></select></label>
+          <label>ช่องทาง
+            <select name="method"><option value="">ทั้งหมด</option><option value="cash">เงินสด</option><option value="transfer">โอน</option><option value="card">บัตร</option><option value="other">อื่น ๆ</option></select>
+          </label>
+          <label class="grow">ค้นหา<input type="search" name="q" placeholder="รายละเอียด..." /></label>
+          <button class="btn" type="submit">กรอง</button>
+        </form>
+        <div class="stats small" id="txn-totals"></div>
+        <div class="card"><div id="txn-table"></div><div class="pager" id="txn-pager"></div></div>
+      </section>
+
+      <!-- Reports -->
+      <section data-view="reports" class="view">
+        <header class="page-head">
+          <h1>รายงานสรุป</h1>
+          <div class="actions no-print">
+            <button class="btn ghost" id="rep-csv">⬇ ส่งออก CSV</button>
+            <button class="btn ghost" onclick="window.print()">🖨 พิมพ์</button>
+          </div>
+        </header>
+        <form class="card filters no-print" id="rep-filters">
+          <label>ช่วงเวลา
+            <select name="preset">
+              <option value="this-month">เดือนนี้</option>
+              <option value="last-month">เดือนที่แล้ว</option>
+              <option value="this-quarter">ไตรมาสนี้</option>
+              <option value="this-year">ปีนี้</option>
+              <option value="last-year">ปีที่แล้ว</option>
+              <option value="custom">กำหนดเอง</option>
+            </select>
+          </label>
+          <label>ตั้งแต่<input type="date" name="from" /></label>
+          <label>ถึง<input type="date" name="to" /></label>
+          <label>ประเภท
+            <select name="type"><option value="">ทั้งหมด</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option></select>
+          </label>
+          <button class="btn primary" type="submit">แสดงรายงาน</button>
+        </form>
+        <div id="rep-body"></div>
+      </section>
+
+      <!-- Categories -->
+      <section data-view="categories" class="view">
+        <header class="page-head">
+          <h1>หมวดหมู่</h1>
+          <div class="actions"><button class="btn primary" id="cat-add">+ เพิ่มหมวดหมู่</button></div>
+        </header>
+        <div class="grid-2">
+          <div class="card"><h3 class="t-income">หมวดรายรับ</h3><div id="cat-income"></div></div>
+          <div class="card"><h3 class="t-expense">หมวดรายจ่าย</h3><div id="cat-expense"></div></div>
+        </div>
+      </section>
+
+      <!-- Account -->
+      <section data-view="account" class="view">
+        <header class="page-head"><h1>บัญชีผู้ใช้</h1></header>
+        <div class="card narrow">
+          <h3>เปลี่ยนรหัสผ่าน</h3>
+          <form id="pw-form">
+            <label>รหัสผ่านเดิม<input type="password" name="current" required autocomplete="current-password" /></label>
+            <label>รหัสผ่านใหม่<input type="password" name="password" required minlength="6" autocomplete="new-password" /></label>
+            <div class="error" id="pw-error"></div>
+            <button class="btn primary" type="submit">บันทึก</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===== Transaction modal ===== -->
+  <dialog id="txn-dialog">
+    <form id="txn-form" method="dialog">
+      <h2 id="txn-title">เพิ่มรายการ</h2>
+      <div class="type-toggle">
+        <label><input type="radio" name="type" value="income" /><span>รายรับ (เงินเข้า)</span></label>
+        <label><input type="radio" name="type" value="expense" /><span>รายจ่าย (เงินออก)</span></label>
+      </div>
+      <label>จำนวนเงิน (บาท)<input name="amount" type="number" step="0.01" min="0.01" required inputmode="decimal" /></label>
+      <label>วันที่<input name="txn_date" type="date" required /></label>
+      <label>หมวดหมู่<select name="category_id"></select></label>
+      <label>ช่องทาง
+        <select name="method"><option value="cash">เงินสด</option><option value="transfer">โอน</option><option value="card">บัตร</option><option value="other">อื่น ๆ</option></select>
+      </label>
+      <label>รายละเอียด<input name="description" maxlength="300" /></label>
+      <div class="error" id="txn-error"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger ghost hidden" id="txn-delete">ลบ</button>
+        <span class="grow"></span>
+        <button type="button" class="btn ghost" data-close>ยกเลิก</button>
+        <button type="submit" class="btn primary" value="save">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Category modal ===== -->
+  <dialog id="cat-dialog">
+    <form id="cat-form" method="dialog">
+      <h2 id="cat-title">หมวดหมู่</h2>
+      <label>ชื่อหมวดหมู่<input name="name" required maxlength="60" /></label>
+      <label>ประเภท
+        <select name="type"><option value="income">รายรับ</option><option value="expense">รายจ่าย</option></select>
+      </label>
+      <label>สี<input name="color" type="color" value="#64748b" /></label>
+      <div class="error" id="cat-error"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger ghost hidden" id="cat-delete">ลบ</button>
+        <span class="grow"></span>
+        <button type="button" class="btn ghost" data-close>ยกเลิก</button>
+        <button type="submit" class="btn primary" value="save">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+</body>
+</html>

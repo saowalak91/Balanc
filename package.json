@@ -1,0 +1,20 @@
+{
+  "name": "balanc",
+  "version": "1.0.0",
+  "description": "ระบบบันทึกรายรับ-รายจ่าย พร้อมรายงานสรุป (พร้อม deploy บน Render)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
