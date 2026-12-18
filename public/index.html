@@ -21,9 +21,9 @@
         <button data-mode="register">สมัครสมาชิก</button>
       </div>
       <form id="auth-form">
-        <label>ชื่อผู้ใช้<input name="username" autocomplete="username" required /></label>
+        <label>ชื่อผู้ใช้ หรืออีเมล<input name="username" autocomplete="username" required minlength="3" autocapitalize="none" spellcheck="false" placeholder="เช่น saowalak หรือ name@email.com" /></label>
         <label class="reg-only hidden">ชื่อที่แสดง<input name="display_name" /></label>
-        <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required /></label>
+        <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required /><small class="reg-only hidden">อย่างน้อย 6 ตัวอักษร</small></label>
         <div class="error" id="auth-error"></div>
         <button class="btn primary block" type="submit" id="auth-submit">เข้าสู่ระบบ</button>
       </form>

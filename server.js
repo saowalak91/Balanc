@@ -114,7 +114,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const displayName = String(req.body.display_name || username).trim().slice(0, 100);
-  if (!/^[a-z0-9_.-]{3,32}$/.test(username)) throw new HttpError(400, 'ชื่อผู้ใช้ต้องเป็น a-z, 0-9, _ . - ยาว 3-32 ตัว');
+  if (!/^[a-z0-9_.@+-]{3,100}$/.test(username)) throw new HttpError(400, 'ชื่อผู้ใช้ใช้ได้เฉพาะภาษาอังกฤษตัวเล็ก ตัวเลข หรืออีเมล (ห้ามมีช่องว่าง/ภาษาไทย) ยาว 3 ตัวขึ้นไป');
   if (password.length < 6) throw new HttpError(400, 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร');
   if (await db.one('SELECT id FROM users WHERE username = $1', [username])) {
     throw new HttpError(409, 'ชื่อผู้ใช้นี้ถูกใช้แล้ว');
